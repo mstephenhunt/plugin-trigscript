@@ -7087,6 +7087,29 @@ follow-up on `library-names-and-guards`.
 - *scm-js:* the guides (PR #233 there) wait on a release with this; the command line's build does not pass `mapSize`
   to the test world yet, so its simulator takes a map to be 128 by 128.
 
+### A program given no owner (2026-11-28)
+
+Found by mstephenhunt (PR #100) on a copy of a campaign map with the human in slot 4 and nobody in slot 1:
+`autoMining()` and `autoRestore()` did nothing. Their programs name no owner, so they ran as Player 1, and a run woke
+only while its player was in the game. That held for any script's `program(() => { … })`, not only the libraries'.
+
+- *Now:* a program given no owner is the map's own. It still runs as Player 1 (`CurrentPlayer`, where its texts go),
+  and its run's `@wake` no longer asks whether Player 1's trigger list is empty (`Program.always`, `layout.ts`). A
+  program whose owner is named, Player 1 included, runs only while that player is in the game, as before. The
+  simulator does the same (`ownersOf`).
+- *Why not a copy for each player in the libraries* (what #100 proposed): on a map of eight players the payload went
+  from 1.6 MB to 16.5 MB for `autoMining()` and from 5.7 MB to 47.9 MB for `autoRestore()`. Both already handle every
+  human player's units from one run.
+
+**Open:**
+- *Not played in Remastered:* a program with no owner on a map where Player 1 is not in the game. Tested on the built
+  file walked as the game walks it (`tests/own-build.test.ts`) and in the simulator.
+- *Texts of such a program go to Player 1,* so on that kind of map `print("…")` with no `to` shows to nobody. Not
+  decided: a hint in Problems when the map's Player 1 is not a human, or the first human as the default.
+- *The tasks of a run go on when its player leaves:* a failed `@wake` sends the walk to the run's tasks, so a
+  listener started by a program owned by a player who has left still hears. Not decided whether that is wanted.
+- *`scmjs map cost` on a map whose Player 1 slot is empty* fails before it runs (reported with #100, on 4.5.0 too).
+
 ## Work outside this repository
 
 - **scm-sim:** the EUD-permitting module build (A0); the trigger hooks (A1); `run(…)` with

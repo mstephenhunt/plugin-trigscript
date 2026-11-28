@@ -50,6 +50,8 @@ export interface ProgramOptions {
   owners: number[];
   /** Runs for several players at once: every variable is per player. */
   perPlayer: boolean;
+  /** The script named the owner. A program given none is the map's own: it runs as Player 1 whether or not Player 1 is in the game. */
+  owned?: boolean;
   /** What a test calls the program: `sim.program("waves")`. Without it, the constant the program is kept in. */
   name?: string;
 }
@@ -797,6 +799,7 @@ export function createRuntime(names: ScriptNames, collector: Collector, options:
             for (const o of owners) if (o >= PLAYER_SLOTS && !groups.includes(o)) throw new ScriptError(`program: the owner is a player (P1 … P${PLAYER_SLOTS}), AllPlayers, a force (players.Force1), or a list of players — the program runs once for each of them, with CurrentPlayer as that player.`);
             out.owners = [...new Set(owners)];
             out.perPlayer = out.owners.length > 1 || out.owners[0] >= PLAYER_SLOTS;
+            out.owned = true;
             break;
           }
           case "name":
