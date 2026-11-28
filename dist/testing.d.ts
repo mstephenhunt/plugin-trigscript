@@ -1649,6 +1649,11 @@ export interface Program {
 	owner: number;
 	owners: number[];
 	perPlayer: boolean;
+	/**
+	 * The script gave the program no owner: it is the map's own, and runs as Player 1 for as long as anyone is in the
+	 * game. A program whose owner is named runs only while that player is in the game, as a trigger of theirs does.
+	 */
+	always?: boolean;
 	/** Every array of the program, those of inlined functions included: what a backend allocates before anything runs. */
 	arrays: ArrayDecl[];
 	/** The functions that are called rather than inlined; absent when there is none. */
@@ -2272,6 +2277,8 @@ export interface ProgramInfo {
 	owners: number[];
 	/** Runs for several players at once, every variable per player. */
 	perPlayer: boolean;
+	/** Given no owner: it runs as Player 1 whether or not Player 1 is in the game. */
+	always?: boolean;
 	/** Where the `program(` call is. */
 	source: TriggerSource;
 }
