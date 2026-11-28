@@ -141,7 +141,7 @@ export function buildOwnMap(input: OwnBuildInput): OwnBuildOutcome {
     templateAt.set(t.id, at);
   }
   const own = layout({
-    runs: lowered.runs.map((run) => ({ graph: run.graph, owner: run.player })),
+    runs: lowered.runs.map((run) => ({ graph: run.graph, owner: run.player, ...(run.always ? { always: true } : {}) })),
     players: players.slots,
     triggers: lowered.triggers,
     strings: strings.length,

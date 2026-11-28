@@ -1506,7 +1506,7 @@ export class ProgramSimulation {
     this.heldKeys = inputsOf(programs).sources.some((s) => s.source === "key" && s.held);
     this.current = { events: new Set(), lines: new Map() };
     // A program runs once a frame for each of its owners who is in the game, each run with its own variables; one that
-    // is not per player runs as the first of them. Without the map's player settings there is the one player and one run.
+    // is not per player runs as the first of them, and one given no owner as Player 1, in the game or not. Without the map's player settings there is the one player and one run.
     this.runs = programs.flatMap((p, i) => {
       const common = newCommon();
       const slots = this.ownersOf(p);
@@ -1524,6 +1524,8 @@ export class ProgramSimulation {
   private ownersOf(p: Program): number[] {
     const players = this.game.players;
     if (players.loose) return [this.world.player];
+    // (A program given no owner runs as Player 1 whoever is in the game.)
+    if (p.always) return [p.owner];
     const out: number[] = [];
     for (const o of p.owners?.length ? p.owners : [p.owner]) for (const slot of players.of(o, this.world.player)) if (players.slots.includes(slot) && !out.includes(slot)) out.push(slot);
     return out.sort((a, b) => a - b);

@@ -76,7 +76,7 @@ describe("structured: loops and branches", () => {
         sleep(frames(1));
       }
     `);
-    expect(r.programs).toEqual([{ owner: 0, owners: [0], perPlayer: false, source: { file: "main.ts", line: 1 } }]);
+    expect(r.programs).toEqual([{ owner: 0, owners: [0], perPlayer: false, always: true, source: { file: "main.ts", line: 1 } }]);
     expect(r.variables).toEqual([{ name: "n", kind: "number", program: 0, shared: false, at: { file: "main.ts", line: 2, column: 11 } }]);
     // No trigger, no death counter, no switch, no string: the program is IR, built into the saved map.
     expect(r.triggers).toEqual([]);
