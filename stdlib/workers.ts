@@ -10,9 +10,9 @@
  * building (Refinery, Extractor, Assimilator) starts gathering gas from it. Anywhere else — the ground, a bare geyser,
  * another player's gas building, a patch mined out — it walks to the rally point as it always does. A worker rallied to,
  * or right-clicked on, the player's own gas building still being built waits there, and starts gathering when the
- * building finishes, unless the player has given it another order since. Computer players' workers and those a trigger
- * makes (Create Unit) are left alone, and a busy patch or gas building is the game's to sort out, as when the player
- * right-clicks it.
+ * building finishes, unless the player has given it another order since or stopped it on the way. Computer players'
+ * workers and those a trigger makes (Create Unit) are left alone, and a busy patch or gas building is the game's to
+ * sort out, as when the player right-clicks it.
  *
  * Played in StarCraft: Remastered (2026-11-07 and 2026-11-08): SCVs, Probes and Drones rallied to minerals and to gas
  * all went to work. How it sees a new worker, from `map trace` (2026-11-07): an SCV comes out of training with its
@@ -20,8 +20,44 @@
  * in play it went to work as an SCV does). A rally on a patch gives the worker Move to the patch's exact centre with no target; one on a building gives
  * Follow with the building as the target. `gather()` then gives the order a right-click would: MoveToMinerals or
  * MoveToGas.
+ *
+ * A gas building still being built, played in StarCraft: Remastered (2026-11-27, a Refinery, an Extractor and an
+ * Assimilator; SCVs, Probes and Drones, rallied and right-clicked): the worker follows the building, and once within
+ * 96 pixels of it the game ends the order and the worker stands (Guard, then PlayerGuard). An Assimilator's build time
+ * reaches 0 while it is still warping in (IncompleteWarping), and a worker sent to gather then gives up.
+ *
+ * It is one program for the whole map, with no owner, so it runs whichever players are in the game.
  */
-import { program, on, nextFrame, isHuman, allUnits, units, orders, CurrentPlayer, AllPlayers, type Unit } from "trigscript";
+import { program, on, nextFrame, isHuman, allUnits, units, orders, P1, P2, P3, P4, P5, P6, P7, P8, type Unit } from "trigscript";
+
+function ownerIsHuman(worker: Unit): boolean {
+  const owner = worker.owner;
+  if (owner == P1) {
+    return isHuman(P1);
+  }
+  if (owner == P2) {
+    return isHuman(P2);
+  }
+  if (owner == P3) {
+    return isHuman(P3);
+  }
+  if (owner == P4) {
+    return isHuman(P4);
+  }
+  if (owner == P5) {
+    return isHuman(P5);
+  }
+  if (owner == P6) {
+    return isHuman(P6);
+  }
+  if (owner == P7) {
+    return isHuman(P7);
+  }
+  if (owner == P8) {
+    return isHuman(P8);
+  }
+  return false;
+}
 
 function isWorker(unit: Unit): boolean {
   return unit.type == units.TerranSCV || unit.type == units.ProtossProbe || unit.type == units.ZergDrone;
@@ -40,16 +76,28 @@ function isUnfinishedGasBuildingOf(worker: Unit, gasBuilding: Unit): boolean {
   return isGasBuilding(gasBuilding) && gasBuilding.owner == worker.owner && !isFinished(gasBuilding);
 }
 
-// A worker that reaches the building it follows stops: Follow, then Guard, then PlayerGuard.
+// How far from the building a worker that stands is still taken to be waiting for it. The game ends Follow within 96
+// pixels of a building; the rest is room for the workers beside it to push it about.
+const WAITING_REACH = 128;
+
+// A worker that reaches the building it follows stands: Follow, then Guard, then PlayerGuard. One the player stops on
+// the way stands too, with nothing else to tell the two apart, so a worker standing farther off is not waiting.
 function isWaitingAt(worker: Unit, gasBuilding: Unit): boolean {
   const order = worker.orderId;
   if (order == orders.Follow) {
     return worker.orderTarget == gasBuilding;
   }
-  return order == orders.Guard || order == orders.PlayerGuard;
+  if (order == orders.Guard || order == orders.PlayerGuard) {
+    return worker.distanceTo(gasBuilding) <= WAITING_REACH;
+  }
+  return false;
 }
 
 function gatherFromRally(worker: Unit) {
+  if (!ownerIsHuman(worker)) {
+    return;
+  }
+
   if (worker.orderId == orders.Follow) {
     const gasBuilding = worker.orderTarget;
     if (gasBuilding) {
@@ -104,21 +152,15 @@ export function autoMining() {
   programBuilt = true;
 
   program(async () => {
-    if (!isHuman(CurrentPlayer)) {
-      return;
-    }
-
     const waitingWorkers: Unit[] = [];
-    const waitingWorkerOwners: number[] = [];
     const awaitedGasBuildings: Unit[] = [];
 
-    on.order({ owner: CurrentPlayer }, (unit, currentOrder, previousOrder) => {
+    on.order((unit, currentOrder, previousOrder) => {
       if (currentOrder == orders.Follow && isWorker(unit)) {
         const followed = unit.orderTarget;
         if (followed) {
-          if (isUnfinishedGasBuildingOf(unit, followed)) {
+          if (isUnfinishedGasBuildingOf(unit, followed) && ownerIsHuman(unit)) {
             waitingWorkers.push(unit);
-            waitingWorkerOwners.push(unit.owner);
             awaitedGasBuildings.push(followed);
           }
         }
@@ -139,13 +181,11 @@ export function autoMining() {
     while (true) {
       for (let i = waitingWorkers.length - 1; i >= 0; i--) {
         const worker = waitingWorkers[i];
-        const owner = waitingWorkerOwners[i];
         const gasBuilding = awaitedGasBuildings[i];
 
-        // A unit kept in a list is a place in the game's unit table, which another unit can take after it dies.
-        const isSameWorker = isWorker(worker) && worker.owner == owner;
-        const isSameGasBuilding = isGasBuilding(gasBuilding) && gasBuilding.owner == worker.owner;
-        if (isSameWorker && isSameGasBuilding && isWaitingAt(worker, gasBuilding)) {
+        // A kept unit that has died reads as nothing, whatever took its place since: a worker with no order is not
+        // waiting, and a building of no type is not a gas building. Either ends the wait.
+        if (isWaitingAt(worker, gasBuilding) && isGasBuilding(gasBuilding)) {
           if (!isFinished(gasBuilding)) {
             continue;
           }
@@ -153,10 +193,9 @@ export function autoMining() {
         }
 
         waitingWorkers.splice(i, 1);
-        waitingWorkerOwners.splice(i, 1);
         awaitedGasBuildings.splice(i, 1);
       }
       await nextFrame();
     }
-  }, { owner: AllPlayers });
+  });
 }
