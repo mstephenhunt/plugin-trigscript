@@ -139,6 +139,8 @@ export interface ProgramInfo {
   owners: number[];
   /** Runs for several players at once, every variable per player. */
   perPlayer: boolean;
+  /** Given no owner: it runs as Player 1 whether or not Player 1 is in the game. */
+  always?: boolean;
   /** Where the `program(` call is. */
   source: TriggerSource;
 }
@@ -583,6 +585,9 @@ export function compileScript(ts: typeof TS, files: ScriptFiles, names: ScriptNa
       break;
     }
     if (entry.options.name) emitted.program.name = entry.options.name;
+    // A program given no owner is the map's own: it does not stop when Player 1 is not in the game.
+    const always = !entry.options.owned;
+    if (always) emitted.program.always = true;
     // What every number is read as, written into the operations that care, before anything looks at the program.
     const mixes = typeNumbers(emitted.program);
     // The values each number can take, for the lowering to take only the bits a value has.
@@ -595,7 +600,7 @@ export function compileScript(ts: typeof TS, files: ScriptFiles, names: ScriptNa
     }
     const index = programs.length;
     ir.push(emitted.program);
-    programs.push({ ...(emitted.program.name ? { name: emitted.program.name } : {}), owner, owners, perPlayer: entry.options.perPlayer, source: at });
+    programs.push({ ...(emitted.program.name ? { name: emitted.program.name } : {}), owner, owners, perPlayer: entry.options.perPlayer, ...(always ? { always } : {}), source: at });
     for (const d of programDeclarations(emitted.program)) if (!d.temp) variables.push({ name: d.name, kind: d.kind, program: index, shared: d.shared, at: d.at, ...(d.bits ? { bits: d.bits } : {}), ...(d.unsigned ? { unsigned: true } : {}), ...(d.fixed ? { fixed: true } : {}) });
     // What would freeze the game or cannot be built is a fault of the script, said where it is.
     const check = checkProgram(emitted.program);

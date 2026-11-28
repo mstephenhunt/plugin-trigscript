@@ -161,8 +161,11 @@ class Space {
 export interface LayoutInput {
   /** The one run, when there is one (`runs` unset). */
   graph?: Graph;
-  /** The programs' runs, in the order they run each frame (`emitOwn`), each with the player it runs as (0-based). */
-  runs?: { graph: Graph; owner: number }[];
+  /**
+   * The programs' runs, in the order they run each frame (`emitOwn`), each with the player it runs as (0-based).
+   * `always`: the run of a program given no owner, which wakes whether or not that player is in the game.
+   */
+  runs?: { graph: Graph; owner: number; always?: boolean }[];
   /** The byte length of the string section the payload follows. */
   strings: number;
   /** The one run's player, 0-based. */
@@ -288,14 +291,17 @@ function expandCopies(graph: Graph): { graph: Graph; routed: Set<string> } {
 }
 
 export function layout(input: LayoutInput): OwnMap {
-  const runs = (input.runs ?? [{ graph: input.graph!, owner: input.owner ?? 0 }]).map((r) => ({ owner: r.owner, ...expandCopies(r.graph) }));
+  const given: NonNullable<LayoutInput["runs"]> = input.runs ?? [{ graph: input.graph!, owner: input.owner ?? 0 }];
+  const runs = given.map((r) => ({ owner: r.owner, always: !!r.always, ...expandCopies(r.graph) }));
   const players = input.players ?? [0, 1, 2, 3, 4, 5, 6, 7];
   const routed = new Set(runs.flatMap((r) => [...r.routed]));
   const pad = -input.strings & 3;
   const base = STRINGS + input.strings + pad;
   // The payload's triggers. Each run's `@wake` first: when the map's count of frames (`NOW`) has reached the one the run
   // sleeps until and its player is in the game (their list not empty), it sends the walk where the run goes on (its
-  // `@init`, the first time) with the current player theirs; otherwise on to the run's tasks, or the next run. A sleep
+  // `@init`, the first time) with the current player theirs; otherwise on to the run's tasks, or the next run. The run
+  // of a program given no owner (`always`) does not ask whether its player is in the game: it is the map's own, and a
+  // map whose Player 1 is a slot nobody took would otherwise run none of it. A sleep
   // writes `@wake`'s frame and where to go on; the run's end, a frame never reached. `@init`: `@wake` back to going on
   // past the program once woken.
   const wake = (i: number) => (i ? `@wake#${i}` : "@wake"), init = (i: number) => (i ? `@init#${i}` : "@init");
@@ -328,11 +334,11 @@ export function layout(input: LayoutInput): OwnMap {
     const chain = chains.get(p)!, i = chain.indexOf(own(p, k));
     return { label: own(p, k), prev: 0, conds: t.conds, acts: t.acts, next: chain[i + 1] ?? gate(p), flags: t.record.flags };
   }));
-  const triggers: T[] = runs.flatMap(({ graph, owner }, i) => [
+  const triggers: T[] = runs.flatMap(({ graph, owner, always }, i) => [
     ...(graph.tasks ? [{ label: cur(i), conds: [], acts: [{ dword: { game: CURRENT_PLAYER }, modifier: "set", value: owner }], next: wake(i) } satisfies T] : []),
     {
       label: wake(i),
-      conds: [{ dword: { var: NOW }, compare: "atLeast", value: 0 }, { dword: { game: list(owner) + 8 }, compare: "atMost", value: 0x7fffffff }],
+      conds: [{ dword: { var: NOW }, compare: "atLeast", value: 0 }, ...(always ? [] : [{ dword: { game: list(owner) + 8 }, compare: "atMost", value: 0x7fffffff } satisfies Cond])],
       acts: [{ dword: { at: wake(i), field: "next" }, modifier: "set", value: { label: init(i) } }, { dword: { game: CURRENT_PLAYER }, modifier: "set", value: owner }],
       next: graph.tasks ?? after(i),
     } satisfies T,

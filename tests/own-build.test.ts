@@ -11,6 +11,7 @@ import { buildOwnMap, isRefused, type OwnBuild } from "../compiler/backend/build
 import { Sections, freeCuwpSlot, intern, readFacts, readStrings, readTriggers, writeChunks, writeStrings } from "../compiler/backend/chk";
 import { scenario, u16 } from "./ownScenario";
 import { STRINGS } from "../compiler/backend/layout";
+import { TRIGGER_LISTS } from "../compiler/backend/emit";
 import { ActionType, PlayerGroup, decodeTriggers, emptyAction, emptyTrigger, type TriggerRecord } from "../vendor/triggers";
 import { programVariables, readTriggerMap, readVariableMap } from "../compiler/gameVariables";
 import { simulatePrograms } from "../compiler/simulateIr";
@@ -224,6 +225,25 @@ describe("the build in the editor", () => {
     expect(v("counting").title).toBe("Second");
     expect(v("each", 0).mine).toBe(3 * frames);
     expect(v("each", 1).mine).toBe(3 * frames);
+  });
+
+  it("a program given no owner runs with Player 1 out of the game; one given Player 1 does not", () => {
+    const say = (text: string, options = "") => `program(() => { while (true) { displayText("${text}"); sleep(frames(1)); } }${options});`;
+    const r = compile([say("the map's"), say("Player 1's", ", { owner: P1 }"), say("Player 2's", ", { owner: P2 }")].join("\n"));
+    const out = buildOwnMap({ chk: scenario(), compiled: r });
+    if (isRefused(out)) throw new Error(out.refused);
+    const frames = 3;
+    const texts = (printed: { text: string }[]) => [...new Set(printed.map((p) => p.text))].sort();
+    // Both in the game: all three.
+    expect(texts(walkBuiltMap(out.chk, out.stats.players, out.stats.entries, frames).printed)).toEqual(["Player 1's", "Player 2's", "the map's"]);
+    // Player 2 alone: Player 1's list is empty (its first node the list's own end, the top bit set) and is not walked.
+    const second = out.stats.players.indexOf(1);
+    const alone = walkBuiltMap(out.chk, [1], [out.stats.entries[second]], frames, new Map([[TRIGGER_LISTS + 8, 0x80000000 + TRIGGER_LISTS + 4]]));
+    expect(texts(alone.printed)).toEqual(["Player 2's", "the map's"]);
+    expect(alone.printed.filter((p) => p.text === "the map's")).toHaveLength(frames);
+    // The simulator, as the built file.
+    const sim = simulatePrograms(r.ir, frames, { strings: r.strings, players: [1] });
+    expect(texts(sim.events.filter((e) => e.text !== undefined).map((e) => ({ text: e.text! })))).toEqual(["Player 2's", "the map's"]);
   });
 
   it("reads and writes the string table and the chunks faithfully", () => {

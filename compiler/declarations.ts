@@ -255,9 +255,11 @@ ${kw}type ChatValues<P extends string> = P extends \`\${string}{\${infer C}}\${i
 __STATS_TYPES__
 ${kw}interface ProgramOptions {
   /**
-   * Who the program runs for (default P1). One player: one thread, as that player. AllPlayers, a
-   * force (players.Force1) or a list of players: the program runs once for each of them at the
-   * same time, CurrentPlayer is that player, and every variable is per player — each player has
+   * Who the program runs for. One player: one thread, as that player, while that player is in the
+   * game. With no owner the program is the map's own: it runs as P1 for as long as anyone is in
+   * the game, P1 or not. AllPlayers, a force (players.Force1) or a list of players: the program
+   * runs once for each of them at the same time, CurrentPlayer is that player, and every variable
+   * is per player — each player has
    * their own copy (a variable declared with shared() is one cell they all share).
    */
   owner?: Player | readonly Player[];

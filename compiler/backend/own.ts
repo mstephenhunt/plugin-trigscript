@@ -26,6 +26,8 @@ export interface OwnRun {
   program: number;
   /** The player it runs as, 0-based: the current player while it runs. */
   player: number;
+  /** The program was given no owner (`Program.always`): the run wakes whether or not its player is in the game. */
+  always?: boolean;
   graph: Graph;
   /** A variable's or an array's id as this run's graph names it (the first run keeps the program's; each other has its own, but for what is shared). */
   rename: (id: string) => string;
@@ -177,7 +179,7 @@ export function emitOwn(r: Pick<CompileResult, "ir" | "triggers" | "strings"> & 
       const of = (i: number) => (i ? r.strings[i - 1] : undefined);
       for (const t of g.triggers) for (const a of t.acts) if (a.record && (a.record.text || a.record.wav)) a.strings = { text: of(a.record.text), wav: of(a.record.wav) };
       for (const a of program.arrays ?? []) if (a.values) values.set(name(a.id), a.values);
-      runs.push({ program: k, player, graph: g, rename: name });
+      runs.push({ program: k, player, ...(program.always ? { always: true } : {}), graph: g, rename: name });
     }
   }
   if (!runs.length) return "a script with no program";
