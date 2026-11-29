@@ -7,7 +7,7 @@
  *
  *   import { markIdleWorkers } from "trigscript/workers";
  *
- *   markIdleWorkers();   // likewise: a pulsing Optical Flare above every idle worker
+ *   markIdleWorkers();   // likewise: a pulsing Optical Flare above every idle worker. SINGLE-PLAYER ONLY
  *
  * With auto-mining on, a human player's new SCV, Probe or Drone whose producer's rally point is on a mineral patch
  * starts mining that patch, instead of walking there and standing. One rallied to the player's own finished gas
@@ -264,6 +264,8 @@ function markIdle(workerType: UnitType, isPatched: boolean, pulseStep: number): 
 let markerProgramBuilt = false;
 
 /**
+ * SINGLE-PLAYER ONLY: every player who can see a worker sees its marker, not only the worker's owner.
+ *
  * Mark every human player's idle SCV, Probe and Drone (no order: standing, stopped or done with its work) with a
  * pulsing Optical Flare above it, for the whole game. Called at the top of a script: it makes a program, and programs are made when
  * the map is built, so a call inside a program is an error. A call after the first adds nothing.
