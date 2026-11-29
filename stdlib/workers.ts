@@ -140,7 +140,7 @@ function gatherFromRally(worker: Unit) {
   }
 }
 
-let programBuilt = false;
+let autoMiningProgramBuilt = false;
 
 /**
  * Turn auto-mining on for the whole game: every human player's new SCV, Probe or Drone rallied to a mineral patch or
@@ -150,10 +150,10 @@ let programBuilt = false;
  * nothing.
  */
 export function autoMining() {
-  if (programBuilt) {
+  if (autoMiningProgramBuilt) {
     return;
   }
-  programBuilt = true;
+  autoMiningProgramBuilt = true;
 
   program(async () => {
     const waitingWorkers: Unit[] = [];
@@ -238,9 +238,32 @@ function restoreScannerSpark() {
   setMemory(0x663258, "set", 0x4090A07);
 }
 
+function isWaitingForGasBuilding(worker: Unit): boolean {
+  for (const gasBuilding of unitsOf(CurrentPlayer, { type: units.TerranRefinery })) {
+    if (!isFinished(gasBuilding) && isWaitingAt(worker, gasBuilding)) {
+      return true;
+    }
+  }
+  for (const gasBuilding of unitsOf(CurrentPlayer, { type: units.ProtossAssimilator })) {
+    if (!isFinished(gasBuilding) && isWaitingAt(worker, gasBuilding)) {
+      return true;
+    }
+  }
+  for (const gasBuilding of unitsOf(CurrentPlayer, { type: units.ZergExtractor })) {
+    if (!isFinished(gasBuilding) && isWaitingAt(worker, gasBuilding)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 function markIdle(workerType: UnitType, isPatched: boolean, pulseStep: number): boolean {
   for (const worker of unitsOf(CurrentPlayer, { type: workerType })) {
     if (!isIdle(worker)) {
+      continue;
+    }
+    // Decided when the map is built, after every top-level call, so autoMining() may come before or after this one.
+    if (autoMiningProgramBuilt && isWaitingForGasBuilding(worker)) {
       continue;
     }
     if (!isPatched) {
@@ -267,7 +290,8 @@ let markerProgramBuilt = false;
  * SINGLE-PLAYER ONLY: every player who can see a worker sees its marker, not only the worker's owner.
  *
  * Mark every human player's idle SCV, Probe and Drone (no order: standing, stopped or done with its work) with a
- * pulsing Optical Flare above it, for the whole game. Called at the top of a script: it makes a program, and programs are made when
+ * pulsing Optical Flare above it, for the whole game. With autoMining() on, a worker waiting at its player's gas
+ * building still being built is not idle. Called at the top of a script: it makes a program, and programs are made when
  * the map is built, so a call inside a program is an error. A call after the first adds nothing.
  */
 export function markIdleWorkers() {

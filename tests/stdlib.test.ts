@@ -493,6 +493,24 @@ describe("trigscript/workers markIdleWorkers()", () => {
     const removed = sim.events.filter((e) => e.action.type === ActionType.RemoveUnit && e.action.unitId === 33);
     expect(removed).toHaveLength(2);
   });
+
+  it("with autoMining() on, called before or after, a worker waiting at its gas building still being built is not marked", () => {
+    const AUTO_MINING = `import { autoMining } from "trigscript/workers";\n`;
+    const markedSpots = (main: string) => {
+      const r = ok(main);
+      // A Refinery going up; an SCV standing beside it, and one standing too far off to be waiting for it.
+      const sim = new ProgramSimulation(r.ir, { strings: r.strings, players: [0], units: [
+        { type: 110, owner: 0, x: 400, y: 400, buildTime: 100, orderId: order("IncompleteBuilding") },
+        { type: 7, owner: 0, x: 340, y: 350, orderId: order("PlayerGuard") },
+        { type: 7, owner: 0, x: 900, y: 900, orderId: order("PlayerGuard") },
+      ] });
+      sim.run(1);
+      return sim.events.filter((e) => e.action.type === ActionType.CreateUnit && e.action.unitId === 33).length;
+    };
+    expect(markedSpots(`${IMPORTED}${AUTO_MINING}autoMining();\nmarkIdleWorkers();`)).toBe(1);
+    expect(markedSpots(`${IMPORTED}${AUTO_MINING}markIdleWorkers();\nautoMining();`)).toBe(1);
+    expect(markedSpots(`${IMPORTED}markIdleWorkers();`)).toBe(2);
+  });
 });
 
 describe("trigscript/spells", () => {
