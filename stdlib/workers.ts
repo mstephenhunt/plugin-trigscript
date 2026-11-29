@@ -140,7 +140,7 @@ function gatherFromRally(worker: Unit) {
   }
 }
 
-let autoMiningProgramBuilt = false;
+let isAutoMiningProgramBuilt = false;
 
 /**
  * Turn auto-mining on for the whole game: every human player's new SCV, Probe or Drone rallied to a mineral patch or
@@ -150,10 +150,10 @@ let autoMiningProgramBuilt = false;
  * nothing.
  */
 export function autoMining() {
-  if (autoMiningProgramBuilt) {
+  if (isAutoMiningProgramBuilt) {
     return;
   }
-  autoMiningProgramBuilt = true;
+  isAutoMiningProgramBuilt = true;
 
   program(async () => {
     const waitingWorkers: Unit[] = [];
@@ -263,7 +263,7 @@ function markIdle(workerType: UnitType, isPatched: boolean, pulseStep: number): 
       continue;
     }
     // Decided when the map is built, after every top-level call, so autoMining() may come before or after this one.
-    if (autoMiningProgramBuilt && isWaitingForGasBuilding(worker)) {
+    if (isAutoMiningProgramBuilt && isWaitingForGasBuilding(worker)) {
       continue;
     }
     if (!isPatched) {
@@ -284,7 +284,7 @@ function markIdle(workerType: UnitType, isPatched: boolean, pulseStep: number): 
   return isPatched;
 }
 
-let markerProgramBuilt = false;
+let isMarkerProgramBuilt = false;
 
 /**
  * SINGLE-PLAYER ONLY: every player who can see a worker sees its marker, not only the worker's owner.
@@ -295,10 +295,10 @@ let markerProgramBuilt = false;
  * the map is built, so a call inside a program is an error. A call after the first adds nothing.
  */
 export function markIdleWorkers() {
-  if (markerProgramBuilt) {
+  if (isMarkerProgramBuilt) {
     return;
   }
-  markerProgramBuilt = true;
+  isMarkerProgramBuilt = true;
 
   program(async () => {
     if (!isHuman(CurrentPlayer)) {
