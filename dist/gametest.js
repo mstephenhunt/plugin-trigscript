@@ -3636,6 +3636,7 @@ var ProgramSimulation = class {
   ownersOf(p) {
     const players = this.game.players;
     if (players.loose) return [this.world.player];
+    if (p.always) return [p.owner];
     const out = [];
     for (const o of p.owners?.length ? p.owners : [p.owner]) for (const slot of players.of(o, this.world.player)) if (players.slots.includes(slot) && !out.includes(slot)) out.push(slot);
     return out.sort((a2, b) => a2 - b);
@@ -7665,6 +7666,7 @@ function createRuntime(names, collector, options = {}) {
             for (const o of owners) if (o >= PLAYER_SLOTS && !groups.includes(o)) throw new ScriptError(`program: the owner is a player (P1 \u2026 P${PLAYER_SLOTS}), AllPlayers, a force (players.Force1), or a list of players \u2014 the program runs once for each of them, with CurrentPlayer as that player.`);
             out.owners = [...new Set(owners)];
             out.perPlayer = out.owners.length > 1 || out.owners[0] >= PLAYER_SLOTS;
+            out.owned = true;
             break;
           }
           case "name":

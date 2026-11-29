@@ -7087,6 +7087,51 @@ follow-up on `library-names-and-guards`.
 - *scm-js:* the guides (PR #233 there) wait on a release with this; the command line's build does not pass `mapSize`
   to the test world yet, so its simulator takes a map to be 128 by 128.
 
+### Workers waiting at a gas building still being built (2026-11-27/28)
+
+mstephenhunt's PR #100, with a follow-up of ours. A human player's worker rallied to, or right-clicked on, its player's
+own Refinery, Extractor or Assimilator that is still going up is kept in a list from the moment it takes up Follow on
+the building, and is sent to gather when the building finishes, if it is still following or standing within 128 pixels
+of it. Played by the author in Remastered with all three buildings and workers, rallied and right-clicked.
+
+- *Finished* is build time 0 and not IncompleteWarping: an Assimilator's build time reaches 0 while it warps in, and a
+  worker sent then gives up. The rally path asks the same, and that the building is a gas building at all.
+- *Standing within reach:* the game ends Follow within 96 pixels of a building (`order_Follow`), and the worker stands
+  (Guard, then PlayerGuard). A worker the player stops on the way stands too and no frame shows its Stop order, so the
+  distance is what tells them apart; one stopped close to the building still goes. Not traced in the game: the
+  distance check has simulator tests only.
+- *The follow-up* put both libraries back to one program for the map (#100 made each a program for every player; see
+  below for why not), dropped the list of the waiting workers' owners (a kept unit is checked by its uniqueness byte on
+  every use), and added the tests.
+
+**Open:**
+- *A worker already following another unit and then sent to the building* keeps the order Follow, so `on.order()` does
+  not hear it and it is not kept waiting.
+- *Not played in Remastered:* the follow-up's distance check; a two-human game.
+
+### A program given no owner (2026-11-28)
+
+Found by mstephenhunt (PR #100) on a copy of a campaign map with the human in slot 4 and nobody in slot 1:
+`autoMining()` and `autoRestore()` did nothing. Their programs name no owner, so they ran as Player 1, and a run woke
+only while its player was in the game. That held for any script's `program(() => { … })`, not only the libraries'.
+
+- *Now:* a program given no owner is the map's own. It still runs as Player 1 (`CurrentPlayer`, where its texts go),
+  and its run's `@wake` no longer asks whether Player 1's trigger list is empty (`Program.always`, `layout.ts`). A
+  program whose owner is named, Player 1 included, runs only while that player is in the game, as before. The
+  simulator does the same (`ownersOf`).
+- *Why not a copy for each player in the libraries* (what #100 proposed): on a map of eight players the payload went
+  from 1.6 MB to 16.5 MB for `autoMining()` and from 5.7 MB to 47.9 MB for `autoRestore()`. Both already handle every
+  human player's units from one run.
+
+**Open:**
+- *Not played in Remastered:* a program with no owner on a map where Player 1 is not in the game. Tested on the built
+  file walked as the game walks it (`tests/own-build.test.ts`) and in the simulator.
+- *Texts of such a program go to Player 1,* so on that kind of map `print("…")` with no `to` shows to nobody. Not
+  decided: a hint in Problems when the map's Player 1 is not a human, or the first human as the default.
+- *The tasks of a run go on when its player leaves:* a failed `@wake` sends the walk to the run's tasks, so a
+  listener started by a program owned by a player who has left still hears. Not decided whether that is wanted.
+- *`scmjs map cost` on a map whose Player 1 slot is empty* fails before it runs (reported with #100, on 4.5.0 too).
+
 ## Work outside this repository
 
 - **scm-sim:** the EUD-permitting module build (A0); the trigger hooks (A1); `run(…)` with

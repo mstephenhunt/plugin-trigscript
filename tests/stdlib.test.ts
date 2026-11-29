@@ -344,6 +344,125 @@ describe("trigscript/workers", () => {
     expect(gathered).toEqual(["MoveToMinerals first", "MoveToMinerals second"]);
   });
 
+  describe("a worker sent to its player's gas building still being built", () => {
+    const order = (name: string) => ORDER_NAMES.indexOf(name);
+    // Player 4 in the game with Player 6, Player 1's slot empty: a gas building going up, and an SCV standing by.
+    const world = (gasType: number) => {
+      const r = ok(`${IMPORTED}autoMining();`);
+      const sim = new ProgramSimulation(r.ir, { strings: r.strings, players: [3, 5], units: [
+        { type: gasType, owner: 3, x: 400, y: 400, buildTime: 100, orderId: order("IncompleteBuilding") },
+        { type: 7, owner: 3, x: 300, y: 300, orderId: order("PlayerGuard") },
+      ] });
+      sim.run(2);
+      const [gas, scv] = sim.game.listed(undefined);
+      // A rally or a right-click: Follow, the building the target.
+      const follow = () => { Object.assign(scv, { orderId: order("Follow"), orderTarget: gas }); sim.run(2); };
+      // Within 96 pixels the game ends the order, and the worker stands. (The test world has no unit sizes: the
+      // distance is between the two centres.)
+      const arrive = (x = 340, y = 350) => {
+        Object.assign(scv, { orderId: order("Guard"), orderTarget: undefined, x, y }); sim.run(1);
+        Object.assign(scv, { orderId: order("PlayerGuard") }); sim.run(2);
+      };
+      const finish = () => { Object.assign(gas, { buildTime: 0, orderId: order("Nothing") }); sim.run(2); };
+      const doing = () => `${ORDER_NAMES[scv.orderId]}${scv.orderTarget === gas ? " at the building" : ""}`;
+      return { sim, gas, scv, follow, arrive, finish, doing };
+    };
+
+    it("waits beside it, and gathers when it finishes", () => {
+      for (const gasType of [110, 149, 157]) {
+        const w = world(gasType);
+        w.follow();
+        w.arrive();
+        expect(w.doing()).toBe("PlayerGuard");
+        w.finish();
+        expect(w.doing()).toBe("MoveToGas at the building");
+      }
+    });
+
+    it("still on its way when the building finishes, it gathers", () => {
+      const w = world(110);
+      w.follow();
+      w.finish();
+      expect(w.doing()).toBe("MoveToGas at the building");
+    });
+
+    it("given another order since, it is left alone", () => {
+      const w = world(110);
+      w.follow();
+      Object.assign(w.scv, { orderId: order("Move"), orderTarget: undefined, orderTargetX: 2000, orderTargetY: 2000 });
+      w.sim.run(2);
+      Object.assign(w.scv, { orderId: order("PlayerGuard"), x: 2000, y: 2000 });
+      w.sim.run(2);
+      w.finish();
+      expect(w.doing()).toBe("PlayerGuard");
+    });
+
+    it("stopped on the way, it stands as one that arrived does, but far off: left alone", () => {
+      const w = world(110);
+      w.follow();
+      // No frame shows the Stop order: the worker is standing by the time the program looks.
+      w.arrive(1000, 1000);
+      w.finish();
+      expect(w.doing()).toBe("PlayerGuard");
+    });
+
+    it("an Assimilator's build time is 0 while it is still warping in: the worker waits until it is done", () => {
+      const w = world(157);
+      w.follow();
+      w.arrive();
+      Object.assign(w.gas, { buildTime: 0, orderId: order("IncompleteWarping") });
+      w.sim.run(4);
+      expect(w.doing()).toBe("PlayerGuard");
+      w.finish();
+      expect(w.doing()).toBe("MoveToGas at the building");
+    });
+
+    it("the building destroyed, or the worker killed and its place taken: nothing is sent", () => {
+      const destroyed = world(110);
+      destroyed.follow();
+      destroyed.arrive();
+      destroyed.sim.game.gone(destroyed.gas, true);
+      destroyed.sim.run(2);
+      // Another gas building in the place the first one had, finished: not the one the worker waited for.
+      const taken = (w: ReturnType<typeof world>, slot: number, type: number, x: number, y: number) => {
+        for (let k = 0; k < 4; k++) { const u = w.sim.game.create(type, 3, x, y)!; if (u.slot === slot) return u; }
+        throw new Error("the place was not handed out again");
+      };
+      taken(destroyed, destroyed.gas.slot, 110, 400, 400);
+      destroyed.sim.run(2);
+      expect(ORDER_NAMES[destroyed.scv.orderId]).toBe("PlayerGuard");
+
+      const killed = world(110);
+      killed.follow();
+      killed.arrive();
+      killed.sim.game.gone(killed.scv, true);
+      // Another SCV takes the worker's place and stands where it stood: not the one that was sent.
+      const other = taken(killed, killed.scv.slot, 7, killed.scv.x, killed.scv.y);
+      Object.assign(other, { orderId: order("PlayerGuard") });
+      killed.finish();
+      expect(ORDER_NAMES[other.orderId]).toBe("PlayerGuard");
+    });
+
+    it("another player's gas building, or a building that is not one: the worker is not kept waiting", () => {
+      const r = ok(`${IMPORTED}autoMining();`);
+      const sim = new ProgramSimulation(r.ir, { strings: r.strings, players: [3, 5], units: [
+        { type: 110, owner: 5, x: 400, y: 400, buildTime: 100, orderId: order("IncompleteBuilding") },
+        { type: 111, owner: 3, x: 400, y: 200, buildTime: 100, orderId: order("IncompleteBuilding") },
+        { type: 7, owner: 3, x: 300, y: 300, orderId: order("PlayerGuard") },
+        { type: 7, owner: 3, x: 300, y: 250, orderId: order("PlayerGuard") },
+      ] });
+      sim.run(2);
+      const [theirs, barracks, first, second] = sim.game.listed(undefined);
+      Object.assign(first, { orderId: order("Follow"), orderTarget: theirs });
+      Object.assign(second, { orderId: order("Follow"), orderTarget: barracks });
+      sim.run(2);
+      for (const scv of [first, second]) Object.assign(scv, { orderId: order("PlayerGuard"), orderTarget: undefined });
+      for (const building of [theirs, barracks]) Object.assign(building, { buildTime: 0, orderId: order("Nothing") });
+      sim.run(4);
+      expect([first, second].map((scv) => ORDER_NAMES[scv.orderId])).toEqual(["PlayerGuard", "PlayerGuard"]);
+    });
+  });
+
   it("is on again in the next build", () => {
     ok(`${IMPORTED}autoMining();`);
     expect(ok(`${IMPORTED}autoMining();`).ir.map((p) => p.at?.file)).toEqual(["__trigscript__/workers.ts"]);

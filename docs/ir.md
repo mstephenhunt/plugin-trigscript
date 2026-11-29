@@ -50,13 +50,15 @@ What is *not* settled is anything the lowering decides: what a temporary is, how
 ## Programs
 
 ```
-Program { name?, owner, owners, perPlayer, arrays: ArrayDecl[], functions?: FuncDecl[], errors?: { thrown, message, names }, body: Stmt[], at }
+Program { name?, owner, owners, perPlayer, always?, arrays: ArrayDecl[], functions?: FuncDecl[], errors?: { thrown, message, names }, body: Stmt[], at }
 ```
 
 `owner` is the first player slot among the owners (what a simulation runs the program
 as); `owners` every player group the program was declared for — slots 0–7, All Players
 (17) or a force (18–21), which the lowering resolves to the map's human and computer
-players; `perPlayer` whether each player has variables of their own. A program runs every
+players; `perPlayer` whether each player has variables of their own; `always` that the
+script gave no owner, so the program runs as Player 1 whether or not Player 1 is in the game
+(one whose owner is named runs only while that player is in it). A program runs every
 frame; `sleep`'s `cycles` counts frames and its `ms` is twenty-four frames a second.
 
 Every node carries `at: { file, line, column }`, 1-based, and most statements a `label`,

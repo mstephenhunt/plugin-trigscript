@@ -72,7 +72,9 @@ cell triggers, 72 bytes each, so that a read or a write is a jump into the cell.
 that is called is one body with its parameters as variables; one that calls itself keeps
 what a call would overwrite on a stack of its own, a region beside the heap whose depth the
 script's Settings give. A per-player program is laid out once for each of its owners, with
-variables of its own but for the shared ones. A read is the condition itself where a table
+variables of its own but for the shared ones. A run wakes only while its player is in the
+game, but for the run of a program given no owner, which is the map's own and wakes as
+Player 1 whoever is in it. A read is the condition itself where a table
 of the game is the value (a player's deaths, kills, ore, gas; the player bytes and the supply
 tables) and otherwise a search with the condition, "at least" a bit at a time from the top,
 so it means what the condition means. A text with values in it is written over a string of
